@@ -1,0 +1,14 @@
+---
+interface Props {
+  caption?: string;
+}
+
+const { caption } = Astro.props;
+---
+
+<figure class="book-diagram">
+  <div class="book-diagram-canvas">
+    <slot />
+  </div>
+  {caption && <figcaption class="book-diagram-caption">{caption}</figcaption>}
+</figure>

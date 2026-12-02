@@ -1,0 +1,92 @@
+---
+import {
+  formatDay,
+  getPuzzleUrl,
+  getYearUrl,
+  type YearChapter,
+} from '../lib/book';
+
+interface Props {
+  chapters: YearChapter[];
+  currentPath: string;
+  activeYear?: number;
+}
+
+const { chapters, currentPath, activeYear } = Astro.props;
+
+const normalize = (p: string) => (p.length > 1 ? p.replace(/\/+$/, '') : p);
+const normalizedCurrent = normalize(currentPath);
+---
+
+<nav aria-label="Book chapters">
+  <a
+    href="/"
+    class:list={['sidebar-home-link', { active: normalizedCurrent === '/' }]}
+  >
+    <span>Preface &amp; Overview</span>
+  </a>
+
+  <p class="sidebar-section-label">Chapters by Year</p>
+
+  {
+    chapters.map((chapter) => {
+      const yearUrl = getYearUrl(chapter.year);
+      const isYearActive =
+        activeYear === chapter.year || normalizedCurrent === yearUrl;
+      const shouldOpen = isYearActive || chapter.puzzles.length > 0;
+
+      return (
+        <details class="chapter-group" open={shouldOpen}>
+          <summary>
+            <span class="chapter-summary-left">
+              <svg
+                class="chapter-chevron"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="m9 18 6-6-6-6" />
+              </svg>
+              <span>{chapter.year}</span>
+            </span>
+            <span class="chapter-progress">
+              {chapter.puzzles.length}/{chapter.daysCount}
+            </span>
+          </summary>
+
+          <ul class="chapter-days">
+            <li>
+              <a
+                href={yearUrl}
+                class:list={[{ active: normalizedCurrent === yearUrl }]}
+              >
+                <span class="chapter-day-num">00</span>
+                <span>Year Overview</span>
+              </a>
+            </li>
+            {chapter.puzzles.map((puzzle) => {
+              const url = getPuzzleUrl(puzzle.data.year, puzzle.data.day);
+              return (
+                <li>
+                  <a
+                    href={url}
+                    class:list={[{ active: normalizedCurrent === url }]}
+                  >
+                    <span class="chapter-day-num">
+                      {formatDay(puzzle.data.day)}
+                    </span>
+                    <span>{puzzle.data.title}</span>
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        </details>
+      );
+    })
+  }
+</nav>

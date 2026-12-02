@@ -1,0 +1,115 @@
+---
+import { render } from 'astro:content';
+import BookLayout from '../../layouts/BookLayout.astro';
+import {
+  formatDay,
+  getBookChapters,
+  getPuzzleUrl,
+  type YearChapter,
+} from '../../lib/book';
+
+export async function getStaticPaths() {
+  const chapters = await getBookChapters();
+  return chapters.map((chapter) => ({
+    params: { year: String(chapter.year) },
+    props: { chapter },
+  }));
+}
+
+interface Props {
+  chapter: YearChapter;
+}
+
+const { chapter } = Astro.props;
+const rendered = chapter.entry ? await render(chapter.entry) : null;
+const Content = rendered?.Content;
+
+const puzzleByDay = new Map(chapter.puzzles.map((p) => [p.data.day, p]));
+const allDays = Array.from({ length: chapter.daysCount }, (_, i) => i + 1);
+---
+
+<BookLayout
+  title={`Year ${chapter.year}`}
+  description={`Advent of Code ${chapter.year} chapters, theory, and optimal solutions.`}
+  activeYear={chapter.year}
+>
+  <article class="prose">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+      <a href="/">Book</a>
+      <span>/</span>
+      <span>{chapter.year}</span>
+    </nav>
+
+    <h1>Chapter {chapter.year}</h1>
+    {chapter.subtitle && <p class="year-subtitle">{chapter.subtitle}</p>}
+
+    <div class="meta-row">
+      <span class="badge badge-gold">
+        &#9733; {chapter.puzzles.length * 2} / {chapter.daysCount * 2} Stars
+      </span>
+      <span class="badge badge-mono">
+        {chapter.puzzles.length} / {chapter.daysCount} Days Written
+      </span>
+      <a
+        class="badge"
+        href={`https://adventofcode.com/${chapter.year}`}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        Official AoC {chapter.year} &#8599;
+      </a>
+    </div>
+
+    {Content && <Content />}
+
+    <h2>Puzzles</h2>
+    <div class="day-list">
+      {
+        allDays.map((day) => {
+          const puzzle = puzzleByDay.get(day);
+          if (puzzle) {
+            return (
+              <a
+                href={getPuzzleUrl(chapter.year, day)}
+                class="day-card published"
+              >
+                <div class="day-card-header">
+                  <span>Day {formatDay(day)}</span>
+                  {puzzle.data.complexity && (
+                    <span>{puzzle.data.complexity.time}</span>
+                  )}
+                </div>
+                <div class="day-card-title">{puzzle.data.title}</div>
+                {puzzle.data.algorithms.length > 0 && (
+                  <div class="day-card-tags">
+                    {puzzle.data.algorithms.map((alg) => (
+                      <span class="day-tag">{alg}</span>
+                    ))}
+                  </div>
+                )}
+              </a>
+            );
+          }
+
+          return (
+            <div class="day-card upcoming" aria-disabled="true">
+              <div class="day-card-header">
+                <span>Day {formatDay(day)}</span>
+                <span>Upcoming</span>
+              </div>
+              <div class="day-card-title">Not written yet</div>
+            </div>
+          );
+        })
+      }
+    </div>
+  </article>
+</BookLayout>
+
+<style>
+  .year-subtitle {
+    font-size: 1.08rem;
+    color: var(--text-muted);
+    margin: -0.25rem 0 0.75rem;
+  }
+</style>

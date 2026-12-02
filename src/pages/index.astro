@@ -1,0 +1,140 @@
+---
+import BookLayout from "../layouts/BookLayout.astro";
+import { getBookChapters, getYearUrl } from "../lib/book";
+
+const chapters = await getBookChapters();
+const totalSolved = chapters.reduce((acc, c) => acc + c.puzzles.length, 0);
+const totalPuzzles = chapters.reduce((acc, c) => acc + c.daysCount, 0);
+---
+
+<BookLayout title="Advent of Code Book">
+    <article class="prose">
+        <p class="eyebrow">Algorithms &amp; Theory Reference</p>
+        <h1>The Advent of Code Book</h1>
+
+        <p class="lead">
+            Every December since 2015, <strong>Advent of Code</strong> has
+            invited programmers to solve a new puzzle each day. A quick script
+            can often earn a star, yet the real reward comes when a messy story
+            clicks into a clean idea from computer science.
+        </p>
+
+        <p>
+            Algorithms make sense when you see them solve real problems. Each
+            chapter takes a puzzle from its raw input to the mathematics
+            underneath, showing why an optimal method works and where its limits
+            lie. You learn to recognize the patterns behind graphs, dynamic
+            programming, and number theory—so you can walk into Advent of Code
+            ready to solve puzzles on your own.
+        </p>
+
+        <p>
+            Start with the problem model, follow the program steps and block
+            diagrams, and test your own ideas before opening the hidden
+            solution.
+        </p>
+
+        <div class="meta-row">
+            <span class="badge badge-gold">
+                &#9733; {totalSolved * 2} / {totalPuzzles * 2} Stars Documented
+            </span>
+            <span class="badge badge-mono">
+                {totalSolved} / {totalPuzzles} Days Written
+            </span>
+            <span class="badge">{chapters.length} Years</span>
+        </div>
+
+        <h2>Structure of Each Chapter</h2>
+        <p>
+            Every puzzle chapter follows the same layout so you can focus on the
+            ideas instead of the format:
+        </p>
+        <ul>
+            <li>
+                <strong>Puzzle Excerpt &amp; Problem Model</strong> — Read the
+                exact rules from the puzzle. Inspect the input format with a
+                small example, then translate it into a formal mathematical
+                model.
+            </li>
+            <li>
+                <strong>Separate Part 1 and Part 2</strong> — Study each part on
+                its own. Part 2 often changes the constraints and requires a
+                different algorithm.
+            </li>
+            <li>
+                <strong>Algorithmic Theory &amp; Side Notes</strong> — Learn the
+                name, origin, and theory behind each method, with Wikipedia
+                references. Plain-English side notes explain difficult academic
+                terms in simple words.
+            </li>
+            <li>
+                <strong>Complexity Analysis</strong> — Review the time and space
+                bounds, including best and worst cases, to see why the method
+                scales.
+            </li>
+            <li>
+                <strong>Program Steps &amp; Block Diagrams</strong> — Follow a
+                numbered step-by-step algorithm and a visual flowchart before
+                you look at any source code.
+            </li>
+            <li>
+                <strong>Hidden Multi-Language Code</strong> — Keep code
+                collapsed by default so you can attempt the puzzle first. When
+                ready, compare clean implementations across 10 languages: C,
+                Clojure, Go, Haskell, Java, JavaScript, Lua, Python, Ruby, and
+                Rust.
+            </li>
+        </ul>
+
+        <h2>Chapters by Year</h2>
+
+        <div class="year-grid">
+            {chapters.map((chapter) => {
+                const pct = Math.round(
+                    (chapter.puzzles.length / chapter.daysCount) * 100,
+                );
+                return (
+                    <a href={getYearUrl(chapter.year)} class="year-card">
+                        <div>
+                            <div class="year-card-top">
+                                <span class="year-card-num">
+                                    {chapter.year}
+                                </span>
+                                <span class="year-card-count">
+                                    {chapter.puzzles.length}/{chapter.daysCount}{" "}
+                                    days
+                                </span>
+                            </div>
+                            {chapter.subtitle && (
+                                <p class="year-card-sub">{chapter.subtitle}</p>
+                            )}
+                        </div>
+                        <div class="progress-bar" aria-hidden="true">
+                            <div
+                                class="progress-fill"
+                                style={`width: ${pct}%`}
+                            />
+                        </div>
+                    </a>
+                );
+            })}
+        </div>
+    </article>
+</BookLayout>
+
+<style>
+    .eyebrow {
+        font-family: var(--font-mono);
+        font-size: 0.78rem;
+        text-transform: uppercase;
+        letter-spacing: 0.09em;
+        color: var(--accent);
+        margin: 0 0 0.5rem;
+    }
+
+    .lead {
+        font-size: 1.12rem;
+        color: var(--text-muted);
+        line-height: 1.7;
+    }
+</style>

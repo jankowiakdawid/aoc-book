@@ -1,0 +1,660 @@
+---
+year: 2015
+day: 1
+title: 'Not Quite Lisp'
+subtitle: 'Monoid reductions, prefix sums, and first-passage times on a 1D lattice path.'
+algorithms: ['Fold / Reduction', 'Prefix Sum (Scan)', 'Streaming Algorithm']
+complexity:
+  time: 'O(n)'
+  space: 'O(1)'
+difficulty: 'Easy'
+---
+
+import SolutionTabs from '../../../components/SolutionTabs.astro';
+import Diagram from '../../../components/Diagram.astro';
+import SideNote from '../../../components/SideNote.astro';
+
+> Santa is trying to deliver presents in a large apartment building, but he can't find the right floor - the directions he got are a little confusing. He starts on the ground floor (floor 0) and then follows the instructions one character at a time.
+>
+> An opening parenthesis, (, means he should go up one floor, and a closing parenthesis, ), means he should go down one floor.
+>
+> — *Advent of Code 2015, Day 1*
+
+## Problem Model
+
+The puzzle input is a single unbroken line of parentheses—nothing but `(` and `)`, with no spaces or separators—such as `(()))`.
+
+Each character nudges a floor counter by one step:
+
+- `(` moves the counter up by `1`.
+- `)` moves the counter down by `1`.
+
+Written formally, the input is a finite string $s = s_1 s_2 \dots s_n$ over the two-symbol alphabet $\Sigma = \{\text{'('}, \text{')'}\}$, and each symbol maps to a step through a helper function $\delta : \Sigma \to \{-1, +1\}$:
+
+$$
+\delta(c) = \begin{cases}
++1 & \text{if } c = \text{'('} \\
+-1 & \text{if } c = \text{')'}
+\end{cases}
+$$
+
+Starting from ground floor $F_0 = 0$, the floor after $k$ instructions is the $k$-th partial sum:
+
+$$
+F_k = \sum_{i=1}^{k} \delta(s_i)
+$$
+
+Plot those floors $(F_0, F_1, \dots, F_n)$ over time and you get a **1D lattice path**—the deterministic cousin of a 1D [Simple Random Walk](https://en.wikipedia.org/wiki/Random_walk), a term [Karl Pearson](https://en.wikipedia.org/wiki/Karl_Pearson) coined in 1905. When such a path starts at $0$, ends at $0$, and never dips below ground, mathematicians call it a [Dyck path](https://en.wikipedia.org/wiki/Dyck_language), named after [Walther von Dyck](https://en.wikipedia.org/wiki/Walther_von_Dyck).
+
+<SideNote title="In Plain English — The Model">
+  Picture an elevator starting at floor <code>0</code>: every <code>(</code> pushes it up one floor, and every <code>)</code> pulls it down one. A 1D lattice path simply records the floor number after each button press. A Dyck path is a round trip that returns to ground level without ever entering the basement—the exact same rule that governs balanced parentheses in code.
+</SideNote>
+
+Isolating $\delta(c)$ in its own helper function keeps character parsing out of the main loop and lets both parts speak directly in terms of floor changes.
+
+---
+
+## Part 1: Final Floor
+
+> To what floor do the instructions take Santa?
+>
+> — *Advent of Code 2015, Day 1*
+
+### Theoretical Explanation
+
+If you only care where Santa finishes, the route he took along the way disappears—only the net sum $F_n = \sum_{i=1}^{n} \delta(s_i)$ matters. That single observation opens the door to one of the most versatile patterns in computer science.
+
+#### Reduction / Fold & Monoid Homomorphism
+
+Collapsing a sequence into a single value with an associative binary operator is called a **[Fold / Reduction](https://en.wikipedia.org/wiki/Fold_(higher-order_function))**.
+
+Why does addition work so cleanly here? Because the integers under addition $(\mathbb{Z}, +, 0)$ form a **[commutative monoid](https://en.wikipedia.org/wiki/Monoid)**: addition is associative, has an identity element ($0$), and ignores order. As a result, $F$ is a **monoid homomorphism** from strings $(\Sigma^*, \cdot, \varepsilon)$ to $(\mathbb{Z}, +, 0)$:
+
+$$
+F(u \cdot v) = F(u) + F(v), \qquad F(\varepsilon) = 0
+$$
+
+<SideNote title="In Plain English — Monoids & Folds">
+  A monoid only asks for two familiar traits: grouping does not change the answer (<code>(1 + 2) + 3 = 1 + (2 + 3)</code>), and there is a neutral starting value (<code>0</code> for addition). A fold simply walks through a list and combines everything into one number. Because addition is a monoid, you could tear a 10,000-character input in half, compute each half's floor separately, and add the two results together.
+</SideNote>
+
+That algebraic symmetry buys two practical payoffs:
+
+1. **Order Independence & Parallelism**: Since you can regroup and reorder additions freely, $p$ threads can sum separate chunks of the string and merge their totals in $O(n/p + \log p)$ parallel time ([Parallel Reduction](https://en.wikipedia.org/wiki/Reduction_operator)).
+2. **Counting Identity**: When the input contains only `(` and `)`, the final floor simplifies to $F_n = c_{\text{'('}} - c_{\text{')'}} = 2 \cdot c_{\text{'('}} - n$, so a high-performance implementation can simply count `'('` bytes with SIMD instructions.
+
+#### Optimality Lower Bound
+
+Could a clever trick beat linear time? Imagine an algorithm that skips even a single character in the string. An adversary could flip that unread character between `(` and `)`, shifting $F_n$ by $\pm 2$ and forcing a wrong answer. Every sequential algorithm therefore needs at least $\Omega(n)$ time, which makes our $O(n)$ time, $O(1)$ space fold optimal.
+
+<SideNote title="In Plain English — Why You Cannot Beat O(n)">
+  No shortcut can avoid looking at every character. If your program leaves even one symbol unread, flipping that single character between <code>(</code> and <code>)</code> changes the final floor by <code>2</code>. A single pass over the string is mathematically as fast as possible.
+</SideNote>
+
+### Complexity Analysis
+
+| Metric | Bound | Notes |
+| --- | --- | --- |
+| Time | $O(n)$ | Tight $\Theta(n)$. The algorithm must read every character. |
+| Space | $O(1)$ | The algorithm stores one integer, `floor`. |
+
+### Program Steps
+
+1. Set `floor` to `0`.
+2. For each character `ch` in `input`:
+   1. Calculate `d = stepDelta(ch)` (`+1` for `'('`, `-1` for `')'`, `0` otherwise).
+   2. Add `d` to `floor`.
+3. Return `floor`.
+
+### Block Diagram
+
+<Diagram caption="Part 1: Streaming reduction (fold) over the instruction string.">
+  <svg viewBox="0 0 680 155" width="680" height="155" role="img" aria-label="Part 1 flowchart: Initialize floor to 0, loop over each character, add stepDelta(ch) to floor, then return floor">
+    <defs>
+      <marker id="p1-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" class="diag-arrow-head" />
+      </marker>
+      <marker id="p1-arrow-accent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" class="diag-arrow-head-accent" />
+      </marker>
+    </defs>
+
+    <rect x="14" y="34" width="114" height="52" rx="8" class="diag-box" />
+    <text x="71" y="57" text-anchor="middle" class="diag-text">Initialize</text>
+    <text x="71" y="74" text-anchor="middle" class="diag-subtext">floor = 0</text>
+
+    <line x1="128" y1="60" x2="168" y2="60" class="diag-arrow" marker-end="url(#p1-arrow)" />
+
+    <rect x="174" y="34" width="136" height="52" rx="8" class="diag-box" />
+    <text x="242" y="57" text-anchor="middle" class="diag-text">Next character</text>
+    <text x="242" y="74" text-anchor="middle" class="diag-subtext">ch in input</text>
+
+    <line x1="310" y1="60" x2="352" y2="60" class="diag-arrow" marker-end="url(#p1-arrow)" />
+
+    <rect x="358" y="34" width="160" height="52" rx="8" class="diag-box-accent" />
+    <text x="438" y="57" text-anchor="middle" class="diag-text">Accumulate</text>
+    <text x="438" y="74" text-anchor="middle" class="diag-subtext">floor += delta(ch)</text>
+
+    <path d="M 438 86 L 438 126 L 242 126 L 242 92" class="diag-arrow" marker-end="url(#p1-arrow)" />
+    <text x="340" y="142" text-anchor="middle" class="diag-subtext">more characters</text>
+
+    <line x1="518" y1="60" x2="554" y2="60" class="diag-arrow-accent" marker-end="url(#p1-arrow-accent)" />
+    <text x="536" y="48" text-anchor="middle" class="diag-subtext">EOF</text>
+
+    <rect x="560" y="34" width="106" height="52" rx="8" class="diag-box-gold" />
+    <text x="613" y="57" text-anchor="middle" class="diag-text">Return</text>
+    <text x="613" y="74" text-anchor="middle" class="diag-subtext">floor</text>
+  </svg>
+</Diagram>
+
+### Implementation
+
+<SolutionTabs title="Show Part 1 Implementation">
+  <Fragment slot="c">
+```c
+static int step_delta(char ch) {
+    if (ch == '(') return 1;
+    if (ch == ')') return -1;
+    return 0;
+}
+
+int part1(const char *input) {
+    int floor = 0;
+    for (const char *p = input; *p != '\0'; p++) {
+        floor += step_delta(*p);
+    }
+    return floor;
+}
+```
+  </Fragment>
+
+  <Fragment slot="clojure">
+```clojure
+(defn step-delta [ch]
+  (case ch
+    \( 1
+    \) -1
+    0))
+
+(defn part1 [input]
+  (reduce + 0 (map step-delta input)))
+```
+  </Fragment>
+
+  <Fragment slot="go">
+```go
+package day01
+
+func stepDelta(ch rune) int {
+	switch ch {
+	case '(':
+		return 1
+	case ')':
+		return -1
+	default:
+		return 0
+	}
+}
+
+func Part1(input string) int {
+	floor := 0
+	for _, ch := range input {
+		floor += stepDelta(ch)
+	}
+	return floor
+}
+```
+  </Fragment>
+
+  <Fragment slot="haskell">
+```haskell
+module Day01 (stepDelta, part1) where
+
+import Data.Monoid (Sum (..))
+
+stepDelta :: Char -> Int
+stepDelta '(' = 1
+stepDelta ')' = -1
+stepDelta _   = 0
+
+part1 :: String -> Int
+part1 = getSum . foldMap (Sum . stepDelta)
+```
+  </Fragment>
+
+  <Fragment slot="java">
+```java
+public class Day01Part1 {
+    static int stepDelta(char ch) {
+        return switch (ch) {
+            case '(' -> 1;
+            case ')' -> -1;
+            default -> 0;
+        };
+    }
+
+    public static int part1(String input) {
+        int floor = 0;
+        for (int i = 0; i < input.length(); i++) {
+            floor += stepDelta(input.charAt(i));
+        }
+        return floor;
+    }
+}
+```
+  </Fragment>
+
+  <Fragment slot="js">
+```js
+function stepDelta(ch) {
+  if (ch === '(') return 1;
+  if (ch === ')') return -1;
+  return 0;
+}
+
+export function part1(input) {
+  let floor = 0;
+  for (const ch of input) {
+    floor += stepDelta(ch);
+  }
+  return floor;
+}
+```
+  </Fragment>
+
+  <Fragment slot="lua">
+```lua
+local function step_delta(ch)
+  if ch == "(" then
+    return 1
+  elseif ch == ")" then
+    return -1
+  end
+  return 0
+end
+
+local function part1(input)
+  local floor = 0
+  for i = 1, #input do
+    floor = floor + step_delta(input:sub(i, i))
+  end
+  return floor
+end
+
+return { step_delta = step_delta, part1 = part1 }
+```
+  </Fragment>
+
+  <Fragment slot="python">
+```python
+def step_delta(ch: str) -> int:
+    if ch == "(":
+        return 1
+    if ch == ")":
+        return -1
+    return 0
+
+
+def part1(data: str) -> int:
+    return sum(step_delta(ch) for ch in data)
+```
+  </Fragment>
+
+  <Fragment slot="ruby">
+```ruby
+def step_delta(ch)
+  case ch
+  when "(" then 1
+  when ")" then -1
+  else 0
+  end
+end
+
+def part1(input)
+  input.each_char.sum { |ch| step_delta(ch) }
+end
+```
+  </Fragment>
+
+  <Fragment slot="rust">
+```rust
+fn step_delta(ch: char) -> i32 {
+    match ch {
+        '(' => 1,
+        ')' => -1,
+        _ => 0,
+    }
+}
+
+pub fn part1(input: &str) -> i32 {
+    input.chars().map(step_delta).sum()
+}
+```
+  </Fragment>
+</SolutionTabs>
+
+---
+
+## Part 2: First Basement Entry
+
+> find the position of the first character that causes him to enter the basement (floor -1).
+>
+> — *Advent of Code 2015, Day 1*
+
+### Theoretical Explanation
+
+Part 1's counting shortcut breaks down here: knowing how many `(` and `)` appear in the string no longer tells you *when* Santa first dips below ground. Order now matters, so we must watch the running total at every step and catch the smallest index $k \ge 1$ where it hits $-1$:
+
+$$
+k^* = \min \{ k \in \{1, \dots, n\} \mid F_k = -1 \}
+$$
+
+#### Prefix Sum (Inclusive Scan)
+
+Whereas a fold returns only the final sum, keeping every intermediate total $(F_1, F_2, \dots, F_n)$ produces a **[Prefix Sum](https://en.wikipedia.org/wiki/Prefix_sum)** (or **inclusive scan**). [Kenneth E. Iverson](https://en.wikipedia.org/wiki/Kenneth_E._Iverson) formalized it as the `+\` scan operator in APL in 1962, and [Guy Blelloch](https://en.wikipedia.org/wiki/Guy_Blelloch) later established it as a fundamental primitive for parallel algorithms (*Prefix Sums and Their Applications*, 1990).
+
+#### First-Passage Time & Stopping Time
+
+In probability and combinatorics, $k^*$ is a **[First-Hitting Time / First-Passage Time](https://en.wikipedia.org/wiki/First-hitting-time_model)**—a special case of a **[Stopping Time](https://en.wikipedia.org/wiki/Stopping_time)**, the earliest step at which a path crosses a threshold (here, $-1$). Notice why this matters for performance: the condition $\{F_k = -1\}$ depends solely on the symbols seen so far, never on what comes later, so the search can halt the instant it crosses the line.
+
+#### Online Streaming Optimization
+
+Storing the entire prefix array `prefix[1..n]` would cost $O(n)$ memory, yet each floor $F_k = F_{k-1} + \delta(s_k)$ depends only on the floor right before it. An **[Online / Streaming Algorithm](https://en.wikipedia.org/wiki/Streaming_algorithm)** discards the history, tracks a single integer `floor`, and exits immediately once `floor == -1`.
+
+<SideNote title="In Plain English — Prefix Sums, Stopping Time & Streaming">
+  Imagine reading through a bank statement line by line:
+  <ul>
+    <li><strong>Prefix sum</strong> is your running balance after every transaction.</li>
+    <li><strong>First-passage / stopping time</strong> is the exact line where your balance first drops to <code>-1</code>.</li>
+    <li><strong>Online / streaming</strong> means you keep only the current balance in your head and close the statement the moment it hits <code>-1</code>, instead of copying every past balance onto scratch paper.</li>
+  </ul>
+</SideNote>
+
+### Complexity Analysis
+
+| Metric | Bound | Notes |
+| --- | --- | --- |
+| Time (Worst) | $O(n)$ | Santa enters the basement on the last character, or never. |
+| Time (Best) | $\Omega(1)$ | The algorithm stops at step 1 if the first character is `)`. |
+| Space | $O(1)$ | The algorithm stores no array, only `floor` and `pos`. |
+
+### Program Steps
+
+1. Set `floor` to `0`.
+2. For each character `ch` at 1-based position `pos = 1, 2, ..., n`:
+   1. Add `stepDelta(ch)` to `floor`.
+   2. If `floor == -1`, return `pos` immediately.
+3. If the loop ends without hitting `-1`, return `-1` (or `None` / `nil`).
+
+### Block Diagram
+
+<Diagram caption="Part 2: Online prefix scan with early termination at the first-passage barrier (floor == -1).">
+  <svg viewBox="0 0 700 225" width="700" height="225" role="img" aria-label="Part 2 flowchart: Initialize floor to 0 and pos to 1, add stepDelta(ch) to floor, check if floor equals -1; if yes return pos, otherwise increment pos and continue">
+    <defs>
+      <marker id="p2-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" class="diag-arrow-head" />
+      </marker>
+      <marker id="p2-arrow-accent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" class="diag-arrow-head-accent" />
+      </marker>
+    </defs>
+
+    <rect x="14" y="42" width="118" height="54" rx="8" class="diag-box" />
+    <text x="73" y="65" text-anchor="middle" class="diag-text">Initialize</text>
+    <text x="73" y="83" text-anchor="middle" class="diag-subtext">floor=0, pos=1</text>
+
+    <line x1="132" y1="69" x2="168" y2="69" class="diag-arrow" marker-end="url(#p2-arrow)" />
+
+    <rect x="174" y="42" width="166" height="54" rx="8" class="diag-box-accent" />
+    <text x="257" y="65" text-anchor="middle" class="diag-text">Update Prefix Sum</text>
+    <text x="257" y="83" text-anchor="middle" class="diag-subtext">floor += delta(s[pos])</text>
+
+    <line x1="340" y1="69" x2="386" y2="69" class="diag-arrow" marker-end="url(#p2-arrow)" />
+
+    <polygon points="452,25 516,69 452,113 388,69" class="diag-box" />
+    <text x="452" y="66" text-anchor="middle" class="diag-text">floor == -1?</text>
+    <text x="452" y="82" text-anchor="middle" class="diag-subtext">stopping cond.</text>
+
+    <line x1="516" y1="69" x2="564" y2="69" class="diag-arrow-accent" marker-end="url(#p2-arrow-accent)" />
+    <text x="539" y="57" text-anchor="middle" class="diag-subtext">yes</text>
+
+    <rect x="570" y="42" width="114" height="54" rx="8" class="diag-box-gold" />
+    <text x="627" y="65" text-anchor="middle" class="diag-text">Return pos</text>
+    <text x="627" y="83" text-anchor="middle" class="diag-subtext">early exit</text>
+
+    <path d="M 452 113 L 452 164 L 330 164" class="diag-arrow" marker-end="url(#p2-arrow)" />
+    <text x="468" y="140" text-anchor="start" class="diag-subtext">no</text>
+
+    <rect x="190" y="140" width="134" height="48" rx="8" class="diag-box" />
+    <text x="257" y="161" text-anchor="middle" class="diag-text">Advance</text>
+    <text x="257" y="177" text-anchor="middle" class="diag-subtext">pos = pos + 1</text>
+
+    <line x1="257" y1="140" x2="257" y2="102" class="diag-arrow" marker-end="url(#p2-arrow)" />
+    <text x="257" y="208" text-anchor="middle" class="diag-subtext">if pos &gt; n, return not found</text>
+  </svg>
+</Diagram>
+
+### Implementation
+
+<SolutionTabs title="Show Part 2 Implementation">
+  <Fragment slot="c">
+```c
+static int step_delta(char ch) {
+    if (ch == '(') return 1;
+    if (ch == ')') return -1;
+    return 0;
+}
+
+int part2(const char *input) {
+    int floor = 0;
+    for (int pos = 1; input[pos - 1] != '\0'; pos++) {
+        floor += step_delta(input[pos - 1]);
+        if (floor == -1) {
+            return pos;
+        }
+    }
+    return -1;
+}
+```
+  </Fragment>
+
+  <Fragment slot="clojure">
+```clojure
+(defn step-delta [ch]
+  (case ch
+    \( 1
+    \) -1
+    0))
+
+(defn part2 [input]
+  (->> (map step-delta input)
+       (reductions + 0)
+       (map-indexed vector)
+       (some (fn [[pos floor]] (when (= floor -1) pos)))))
+```
+  </Fragment>
+
+  <Fragment slot="go">
+```go
+package day01
+
+func stepDelta(ch rune) int {
+	switch ch {
+	case '(':
+		return 1
+	case ')':
+		return -1
+	default:
+		return 0
+	}
+}
+
+func Part2(input string) int {
+	floor := 0
+	pos := 0
+	for _, ch := range input {
+		pos++
+		floor += stepDelta(ch)
+		if floor == -1 {
+			return pos
+		}
+	}
+	return -1
+}
+```
+  </Fragment>
+
+  <Fragment slot="haskell">
+```haskell
+module Day01 (stepDelta, part2) where
+
+import Data.List (elemIndex)
+
+stepDelta :: Char -> Int
+stepDelta '(' = 1
+stepDelta ')' = -1
+stepDelta _   = 0
+
+part2 :: String -> Maybe Int
+part2 = elemIndex (-1) . scanl (\acc ch -> acc + stepDelta ch) 0
+```
+  </Fragment>
+
+  <Fragment slot="java">
+```java
+public class Day01Part2 {
+    static int stepDelta(char ch) {
+        return switch (ch) {
+            case '(' -> 1;
+            case ')' -> -1;
+            default -> 0;
+        };
+    }
+
+    public static int part2(String input) {
+        int floor = 0;
+        for (int i = 0; i < input.length(); i++) {
+            floor += stepDelta(input.charAt(i));
+            if (floor == -1) {
+                return i + 1;
+            }
+        }
+        return -1;
+    }
+}
+```
+  </Fragment>
+
+  <Fragment slot="js">
+```js
+function stepDelta(ch) {
+  if (ch === '(') return 1;
+  if (ch === ')') return -1;
+  return 0;
+}
+
+export function part2(input) {
+  let floor = 0;
+  let pos = 0;
+  for (const ch of input) {
+    pos++;
+    floor += stepDelta(ch);
+    if (floor === -1) {
+      return pos;
+    }
+  }
+  return -1;
+}
+```
+  </Fragment>
+
+  <Fragment slot="lua">
+```lua
+local function step_delta(ch)
+  if ch == "(" then
+    return 1
+  elseif ch == ")" then
+    return -1
+  end
+  return 0
+end
+
+local function part2(input)
+  local floor = 0
+  for pos = 1, #input do
+    floor = floor + step_delta(input:sub(pos, pos))
+    if floor == -1 then
+      return pos
+    end
+  end
+  return nil
+end
+
+return { step_delta = step_delta, part2 = part2 }
+```
+  </Fragment>
+
+  <Fragment slot="python">
+```python
+def step_delta(ch: str) -> int:
+    if ch == "(":
+        return 1
+    if ch == ")":
+        return -1
+    return 0
+
+
+def part2(data: str) -> int | None:
+    floor = 0
+    for pos, ch in enumerate(data, start=1):
+        floor += step_delta(ch)
+        if floor == -1:
+            return pos
+    return None
+```
+  </Fragment>
+
+  <Fragment slot="ruby">
+```ruby
+def step_delta(ch)
+  case ch
+  when "(" then 1
+  when ")" then -1
+  else 0
+  end
+end
+
+def part2(input)
+  floor = 0
+  input.each_char.with_index(1) do |ch, pos|
+    floor += step_delta(ch)
+    return pos if floor == -1
+  end
+  nil
+end
+```
+  </Fragment>
+
+  <Fragment slot="rust">
+```rust
+fn step_delta(ch: char) -> i32 {
+    match ch {
+        '(' => 1,
+        ')' => -1,
+        _ => 0,
+    }
+}
+
+pub fn part2(input: &str) -> Option<usize> {
+    let mut floor = 0;
+    for (idx, ch) in input.chars().enumerate() {
+        floor += step_delta(ch);
+        if floor == -1 {
+            return Some(idx + 1);
+        }
+    }
+    None
+}
+```
+  </Fragment>
+</SolutionTabs>

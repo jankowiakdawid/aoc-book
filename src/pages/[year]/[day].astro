@@ -1,0 +1,126 @@
+---
+import { render } from 'astro:content';
+import BookLayout from '../../layouts/BookLayout.astro';
+import {
+  formatDay,
+  getAocPuzzleUrl,
+  getPublishedPuzzles,
+  getPuzzleNeighbors,
+  getPuzzleUrl,
+  getYearUrl,
+  type PuzzleEntry,
+} from '../../lib/book';
+
+export async function getStaticPaths() {
+  const puzzles = await getPublishedPuzzles();
+  return puzzles.map((puzzle) => ({
+    params: {
+      year: String(puzzle.data.year),
+      day: `day-${formatDay(puzzle.data.day)}`,
+    },
+    props: { puzzle },
+  }));
+}
+
+interface Props {
+  puzzle: PuzzleEntry;
+}
+
+const { puzzle } = Astro.props;
+const { year, day, title, subtitle, algorithms, complexity, difficulty } =
+  puzzle.data;
+
+const { Content, headings } = await render(puzzle);
+const { prev, next } = await getPuzzleNeighbors(year, day);
+---
+
+<BookLayout
+  title={`${year} Day ${day}: ${title}`}
+  description={subtitle ?? `Theory and optimal solution for Advent of Code ${year} Day ${day}: ${title}.`}
+  activeYear={year}
+  headings={headings}
+>
+  <article class="prose">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+      <a href="/">Book</a>
+      <span>/</span>
+      <a href={getYearUrl(year)}>{year}</a>
+      <span>/</span>
+      <span>Day {formatDay(day)}</span>
+    </nav>
+
+    <h1>
+      <span class="day-prefix">Day {day}:</span>
+      {title}
+    </h1>
+    {subtitle && <p class="puzzle-subtitle">{subtitle}</p>}
+
+    <div class="meta-row">
+      {
+        complexity && (
+          <>
+            <span class="badge badge-accent badge-mono">
+              Time: {complexity.time}
+            </span>
+            <span class="badge badge-mono">Space: {complexity.space}</span>
+          </>
+        )
+      }
+      {difficulty && <span class="badge badge-gold">{difficulty}</span>}
+      {algorithms.map((alg) => <span class="badge">{alg}</span>)}
+      <a
+        class="badge"
+        href={getAocPuzzleUrl(year, day)}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        Puzzle Prompt &#8599;
+      </a>
+    </div>
+
+    <Content />
+
+    {
+      (prev || next) && (
+        <nav class="chapter-pager" aria-label="Chapter navigation">
+          {prev && (
+            <a
+              class="pager-card prev"
+              href={getPuzzleUrl(prev.data.year, prev.data.day)}
+            >
+              <span class="pager-label">&larr; Previous</span>
+              <span class="pager-title">
+                {prev.data.year} Day {prev.data.day}: {prev.data.title}
+              </span>
+            </a>
+          )}
+          {next && (
+            <a
+              class="pager-card next"
+              href={getPuzzleUrl(next.data.year, next.data.day)}
+            >
+              <span class="pager-label">Next &rarr;</span>
+              <span class="pager-title">
+                {next.data.year} Day {next.data.day}: {next.data.title}
+              </span>
+            </a>
+          )}
+        </nav>
+      )
+    }
+  </article>
+</BookLayout>
+
+<style>
+  .day-prefix {
+    color: var(--text-faint);
+    font-weight: 400;
+    margin-right: 0.35rem;
+  }
+
+  .puzzle-subtitle {
+    font-size: 1.06rem;
+    color: var(--text-muted);
+    margin: -0.2rem 0 0.75rem;
+  }
+</style>

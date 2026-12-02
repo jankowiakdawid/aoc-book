@@ -1,0 +1,158 @@
+---
+interface Props {
+  title?: string;
+}
+
+const { title = 'Show Implementation' } = Astro.props;
+
+const LANGUAGES = [
+  { id: 'c', label: 'C' },
+  { id: 'clojure', label: 'Clojure' },
+  { id: 'go', label: 'Go' },
+  { id: 'haskell', label: 'Haskell' },
+  { id: 'java', label: 'Java' },
+  { id: 'js', label: 'JavaScript' },
+  { id: 'lua', label: 'Lua' },
+  { id: 'python', label: 'Python' },
+  { id: 'ruby', label: 'Ruby' },
+  { id: 'rust', label: 'Rust' },
+] as const;
+
+const available = LANGUAGES.filter((lang) => Astro.slots.has(lang.id));
+---
+
+<details class="solution-disclosure" data-solution-tabs>
+  <summary class="solution-summary">
+    <span class="solution-summary-left">
+      <svg
+        class="solution-chevron"
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="m9 18 6-6-6-6"></path>
+      </svg>
+      <span>{title}</span>
+    </span>
+    <span class="solution-lang-count">
+      {available.length} languages
+    </span>
+  </summary>
+
+  <div class="solution-body">
+    <div class="solution-toolbar">
+      <div class="solution-tabs" role="tablist" aria-label="Programming languages">
+        {
+          available.map((lang, idx) => (
+            <button
+              type="button"
+              role="tab"
+              class:list={['solution-tab', { active: idx === 0 }]}
+              aria-selected={idx === 0 ? 'true' : 'false'}
+              data-lang-tab={lang.id}
+            >
+              {lang.label}
+            </button>
+          ))
+        }
+      </div>
+      <button
+        type="button"
+        class="solution-copy-btn"
+        data-copy-code
+        aria-label="Copy code"
+      >
+        Copy
+      </button>
+    </div>
+
+    <div class="solution-panels">
+      {
+        available.map((lang, idx) => (
+          <div
+            role="tabpanel"
+            class:list={['solution-panel', { active: idx === 0 }]}
+            data-lang-panel={lang.id}
+            hidden={idx !== 0}
+          >
+            {lang.id === 'c' && <slot name="c" />}
+            {lang.id === 'clojure' && <slot name="clojure" />}
+            {lang.id === 'go' && <slot name="go" />}
+            {lang.id === 'haskell' && <slot name="haskell" />}
+            {lang.id === 'java' && <slot name="java" />}
+            {lang.id === 'js' && <slot name="js" />}
+            {lang.id === 'lua' && <slot name="lua" />}
+            {lang.id === 'python' && <slot name="python" />}
+            {lang.id === 'ruby' && <slot name="ruby" />}
+            {lang.id === 'rust' && <slot name="rust" />}
+          </div>
+        ))
+      }
+    </div>
+  </div>
+</details>
+
+<script>
+  const STORAGE_KEY = 'aoc-book-lang';
+
+  function selectLanguage(lang: string, persist = true) {
+    if (persist) {
+      localStorage.setItem(STORAGE_KEY, lang);
+    }
+
+    document.querySelectorAll('[data-solution-tabs]').forEach((root) => {
+      const targetTab = root.querySelector(`[data-lang-tab="${lang}"]`);
+      if (!targetTab) return;
+
+      root.querySelectorAll('[data-lang-tab]').forEach((tab) => {
+        const isActive = tab.getAttribute('data-lang-tab') === lang;
+        tab.classList.toggle('active', isActive);
+        tab.setAttribute('aria-selected', String(isActive));
+      });
+
+      root.querySelectorAll<HTMLElement>('[data-lang-panel]').forEach((panel) => {
+        const isActive = panel.getAttribute('data-lang-panel') === lang;
+        panel.classList.toggle('active', isActive);
+        panel.hidden = !isActive;
+      });
+    });
+  }
+
+  document.querySelectorAll('[data-solution-tabs]').forEach((root) => {
+    root.querySelectorAll('[data-lang-tab]').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        const lang = tab.getAttribute('data-lang-tab');
+        if (lang) selectLanguage(lang, true);
+      });
+    });
+
+    const copyBtn = root.querySelector<HTMLButtonElement>('[data-copy-code]');
+    copyBtn?.addEventListener('click', async () => {
+      const activePanel = root.querySelector('.solution-panel.active');
+      const code = activePanel?.querySelector('code')?.textContent ?? '';
+      if (!code) return;
+
+      try {
+        await navigator.clipboard.writeText(code);
+        const prev = copyBtn.textContent;
+        copyBtn.textContent = 'Copied!';
+        setTimeout(() => {
+          copyBtn.textContent = prev ?? 'Copy';
+        }, 1500);
+      } catch {
+        // Ignore clipboard errors in restricted contexts
+      }
+    });
+  });
+
+  const saved = localStorage.getItem(STORAGE_KEY);
+  if (saved) {
+    selectLanguage(saved, false);
+  }
+</script>

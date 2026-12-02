@@ -1,0 +1,17 @@
+---
+interface Props {
+  title?: string;
+}
+
+const { title = 'In Plain English' } = Astro.props;
+---
+
+<aside class="side-note" aria-label={title}>
+  <div class="side-note-header">
+    <span class="side-note-icon" aria-hidden="true">&#9998;</span>
+    <span class="side-note-title">{title}</span>
+  </div>
+  <div class="side-note-body">
+    <slot />
+  </div>
+</aside>
