@@ -719,6 +719,43 @@ a:hover {
   color: var(--text-muted);
 }
 
+/* Site Footer */
+.site-footer {
+  margin-top: 4rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.83rem;
+  color: var(--text-faint);
+  line-height: 1.6;
+}
+
+.site-footer p {
+  margin: 0;
+}
+
+.footer-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+  color: var(--text-muted);
+}
+
+.footer-disclaimer {
+  margin-top: 0.35rem !important;
+  font-size: 0.78rem;
+}
+
+.site-footer a {
+  color: var(--text-muted);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.site-footer a:hover {
+  color: var(--accent);
+}
+
 /* Side Notes (Plain-English Intuition Boxes) */
 .side-note {
   margin: 1.35rem 0 1.6rem;

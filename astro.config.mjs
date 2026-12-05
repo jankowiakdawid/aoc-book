@@ -7,6 +7,7 @@ import rehypeKatex from 'rehype-katex';
 
 // https://astro.build/config
 export default defineConfig({
+  site: 'https://adventofcodebook.statichost.page',
   integrations: [mdx()],
   markdown: {
     processor: unified({
