@@ -27,8 +27,16 @@ interface Props {
 }
 
 const { puzzle } = Astro.props;
-const { year, day, title, subtitle, algorithms, complexity, difficulty } =
-  puzzle.data;
+const {
+  year,
+  day,
+  title,
+  subtitle,
+  algorithms,
+  complexity,
+  difficulty,
+  publishedAt,
+} = puzzle.data;
 
 const { Content, headings } = await render(puzzle);
 const { prev, next } = await getPuzzleNeighbors(year, day);
@@ -39,6 +47,8 @@ const { prev, next } = await getPuzzleNeighbors(year, day);
   description={subtitle ?? `Theory and optimal solution for Advent of Code ${year} Day ${day}: ${title}.`}
   activeYear={year}
   headings={headings}
+  ogType="article"
+  publishedAt={publishedAt}
 >
   <article class="prose">
     <nav class="breadcrumb" aria-label="Breadcrumb">
