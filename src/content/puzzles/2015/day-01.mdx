@@ -4,6 +4,7 @@ day: 1
 title: 'Not Quite Lisp'
 subtitle: 'Monoid reductions, prefix sums, and first-passage times on a 1D lattice path.'
 algorithms: ['Fold / Reduction', 'Prefix Sum (Scan)', 'Streaming Algorithm']
+dataStructures: ['Signed Integer Counter']
 complexity:
   time: 'O(n)'
   space: 'O(1)'
@@ -52,6 +53,10 @@ Plot those floors $(F_0, F_1, \dots, F_n)$ over time and you get a **1D lattice 
 </SideNote>
 
 Isolating $\delta(c)$ in its own helper function keeps character parsing out of the main loop and lets both parts speak directly in terms of floor changes.
+
+### Data Structure Choice
+
+Parentheses puzzles often tempt programmers to reach for a **[Stack](https://en.wikipedia.org/wiki/Stack_(abstract_data_type))**. A stack is essential when you match multiple bracket types—such as `()`, `[]`, and `{}`—because you must remember *which* symbol opened most recently. Here, every opening symbol is identical and we only track nesting depth. That symmetry collapses the entire stack into a **single signed integer counter** (`floor`), cutting memory from $O(n)$ down to $O(1)$.
 
 ---
 

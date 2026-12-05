@@ -21,6 +21,7 @@ const puzzles = defineCollection({
     title: z.string(),
     subtitle: z.string().optional(),
     algorithms: z.array(z.string()).default([]),
+    dataStructures: z.array(z.string()).default([]),
     complexity: z
       .object({
         time: z.string(),

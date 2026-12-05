@@ -43,20 +43,21 @@ Follow **ASD-STE100 Simplified Technical English (STE)**:
 Use `src/content/puzzles/2015/day-01.mdx` as the reference template for every puzzle chapter:
 
 1. **Frontmatter:**
-   - `year`, `day`, `title`, `subtitle`, `algorithms` (string array), `complexity: { time, space }`, `difficulty` (`Easy` | `Medium` | `Hard`), `publishedAt` (`YYYY-MM-DD`, used by RSS/Atom feeds), and optional `draft`.
+   - `year`, `day`, `title`, `subtitle`, `algorithms` (string array), `dataStructures` (string array), `complexity: { time, space }`, `difficulty` (`Easy` | `Medium` | `Hard`), `publishedAt` (`YYYY-MM-DD`, used by RSS/Atom feeds), and optional `draft`.
 2. **Puzzle Quotes (Exact Verbatim Excerpts):**
    - Start the chapter with an exact word-for-word blockquote excerpt from the official Advent of Code puzzle describing the core rules.
    - Start both `## Part 1` and `## Part 2` with a short, exact word-for-word blockquote excerpt stating that part's goal.
    - Never re-word puzzle quotes. When omitting text inside a quote, use `[...]`.
    - Always attribute as `— *Advent of Code YYYY, Day D*`.
-3. **Problem Model:**
+3. **Problem Model & Data Structures:**
    - First explain what the input is and what it contains, with a small concrete example.
    - Only after the plain input description, introduce the formal mathematical model (with KaTeX `$...$` / `$$...$$`) and a `<SideNote>` intuition box.
+   - Always consider and explicitly explain the **data structure choice** (either in the Problem Model when shared, or inside Part 1 / Part 2 when they differ): explain *why* that representation fits the problem—or why a heavier structure (such as a stack, array, or matrix) can be avoided.
 4. **Separate Part 1 and Part 2:**
    - Always split content into `## Part 1: ...` and `## Part 2: ...` so each part can cover its own algorithms, theory, complexity, steps, diagram, and code.
 5. **Structure Inside Each Part:**
    - **Part Quote:** Short exact verbatim blockquote excerpt from the puzzle for that part (use `[...]` for omissions; do not re-word).
-   - **Theoretical Explanation:** Name the algorithms and concepts, include their origin/authors when notable, link to **Wikipedia**, and add `<SideNote>` callouts for hard concepts.
+   - **Theoretical Explanation:** Name the algorithms, data structures, and concepts, include their origin/authors when notable, link to **Wikipedia**, and add `<SideNote>` callouts for hard concepts.
    - **Complexity Analysis:** Table with Time (Best/Worst when relevant) and Space bounds.
    - **Program Steps (visible):** Numbered step-by-step algorithm in imperative STE.
    - **Block Diagram (visible):** Theme-aware inline SVG wrapped in `<Diagram caption="...">` using the `.diag-*` classes from `src/styles/global.css`.

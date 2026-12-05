@@ -33,6 +33,7 @@ const {
   title,
   subtitle,
   algorithms,
+  dataStructures,
   complexity,
   difficulty,
   publishedAt,
@@ -78,6 +79,7 @@ const { prev, next } = await getPuzzleNeighbors(year, day);
       }
       {difficulty && <span class="badge badge-gold">{difficulty}</span>}
       {algorithms.map((alg) => <span class="badge">{alg}</span>)}
+      {dataStructures.map((ds) => <span class="badge">{ds}</span>)}
       <a
         class="badge"
         href={getAocPuzzleUrl(year, day)}
