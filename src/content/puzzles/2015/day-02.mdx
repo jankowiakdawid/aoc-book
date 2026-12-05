@@ -1,0 +1,738 @@
+---
+year: 2015
+day: 2
+title: 'I Was Told There Would Be No Math'
+subtitle: 'Order statistics, 3-element sorting networks, and constant-space streaming over rectangular cuboids.'
+algorithms: ['Order Statistics', 'Sorting Network (3-Element)', 'Map-Reduce']
+dataStructures: ['Fixed 3-Tuple', 'Scalar Accumulator']
+complexity:
+  time: 'O(N)'
+  space: 'O(1)'
+difficulty: 'Easy'
+publishedAt: 2026-12-05
+---
+
+import SolutionTabs from '../../../components/SolutionTabs.astro';
+import Diagram from '../../../components/Diagram.astro';
+import SideNote from '../../../components/SideNote.astro';
+
+> The elves are running low on wrapping paper, and so they need to submit an order for more. They have a list of the dimensions (length l, width w, and height h) of each present, and only want to order exactly as much as they need.
+>
+> — *Advent of Code 2015, Day 2*
+
+## Problem Model
+
+The puzzle input is a multi-line list of box dimensions. Each line contains three positive integers separated by the letter `x`, representing length, width, and height in feet:
+
+```text
+2x3x4
+1x1x10
+```
+
+Each line describes one independent [rectangular cuboid](https://en.wikipedia.org/wiki/Cuboid#Rectangular_cuboid) $(l, w, h) \in \mathbb{Z}_{>0}^3$, and the input has $N$ such lines.
+
+Notice a crucial symmetry before writing a single formula: rotating a box in 3D space swaps $l$, $w$, and $h$, yet it never changes the amount of wrapping paper or ribbon required. Every quantity we care about is **symmetric** in the three edges.
+
+That symmetry invites us to sort each box's three dimensions into ascending **[Order Statistics](https://en.wikipedia.org/wiki/Order_statistic)**:
+
+$$
+a \le b \le c
+$$
+
+where $a = \min(l, w, h)$, $c = \max(l, w, h)$, and $b$ is the median edge. Sorting 3 values requires at most **3 comparisons** using a fixed 3-wire **[Sorting Network](https://en.wikipedia.org/wiki/Sorting_network)**—which is provably optimal, since distinguishing $3! = 6$ permutations requires at least $\lceil \log_2 6 \rceil = 3$ binary decisions (a classic lower bound explored in [Donald E. Knuth](https://en.wikipedia.org/wiki/Donald_Knuth)'s *The Art of Computer Programming, Vol. 3*).
+
+<SideNote title="In Plain English — Order Statistics & Sorting Networks">
+  "Order statistics" is just the formal name for sorting a small list so you can refer to the smallest, middle, and largest values directly. Instead of writing messy <code>min()</code> calls everywhere to figure out which side of the box is smallest, sort the three numbers once into <code>a &le; b &le; c</code>. Then <code>a</code> and <code>b</code> are always the two shortest edges—and sorting 3 numbers takes at most 3 comparisons.
+</SideNote>
+
+### Data Structure Choice
+
+A common first instinct is to parse the entire file into an array of $N$ box objects (`Box[]`), then iterate over that array to sum the totals. That allocates $O(N)$ memory for no gain: presents never interact with one another.
+
+Because each line is completely independent, we can stream the input one line at a time, holding only a **fixed 3-tuple** `(a, b, c)` for the current box and a **single integer accumulator** for the running total. That drops auxiliary space from $O(N)$ to $O(1)$.
+
+Extracting a small helper `parseBox(line)` that parses `LxWxH` and returns the sorted triple `(a, b, c)` lets both parts reuse the exact same representation cleanly.
+
+---
+
+## Part 1: Wrapping Paper
+
+> [...] every present is a box [...]: find the surface area of the box, which is 2*l*w + 2*w*h + 2*h*l. The elves also need a little extra paper for each present: the area of the smallest side.
+>
+> — *Advent of Code 2015, Day 2*
+
+### Theoretical Explanation
+
+Why does sorting $(l, w, h)$ into $a \le b \le c$ simplify the wrapping paper formula so much?
+
+#### Monotonicity & Algebraic Factoring
+
+For positive dimensions $0 < a \le b \le c$, multiplication preserves order: multiplying $a \le c$ by $b$ yields $ab \le bc$, and multiplying $b \le c$ by $a$ yields $ab \le ac$. Therefore, $ab$ is **guaranteed** to be the area of the smallest face—no `min(lw, wh, hl)` call is needed.
+
+Adding the surface area of the cuboid to the slack $ab$ gives:
+
+$$
+\text{Paper}(a, b, c) = (2ab + 2bc + 2ca) + ab = 3ab + 2bc + 2ca
+$$
+
+Factoring out $2c$ from the last two terms reduces the expression further:
+
+$$
+\text{Paper}(a, b, c) = 3ab + 2c(a + b)
+$$
+
+This factored form computes each box's paper in just **3 multiplications and 2 additions** (down from 6 multiplications, 2 additions, and 2 comparisons for `min`). Summing across all $N$ presents is a straightforward **[Map-Reduce](https://en.wikipedia.org/wiki/MapReduce)** (or fold) over the input lines: map each line to $\text{Paper}(a, b, c)$, then reduce with `+`.
+
+<SideNote title="In Plain English — Why Factoring Works">
+  Every box has 3 pairs of opposite faces: two of size <code>a &times; b</code>, two of <code>b &times; c</code>, and two of <code>a &times; c</code>. Adding one extra copy of the smallest face gives <code>3</code> copies of <code>a &times; b</code> plus <code>2</code> copies of the other two faces. Grouping the last two terms as <code>2 &times; c &times; (a + b)</code> gives the exact same number with fewer multiplications. For <code>2x3x4</code>, that is <code>3(2)(3) + 2(4)(2 + 3) = 18 + 40 = 58</code>.
+</SideNote>
+
+### Complexity Analysis
+
+| Metric | Bound | Notes |
+| --- | --- | --- |
+| Time | $O(N)$ | $O(1)$ work per line across $N$ presents. |
+| Space | $O(1)$ | Stores one sorted 3-tuple and one integer total. |
+
+### Program Steps
+
+1. Set `total` to `0`.
+2. For each non-empty `line` in `input`:
+   1. Parse and sort the three dimensions into `a <= b <= c` with `parseBox(line)`.
+   2. Calculate `paper = 3 * a * b + 2 * c * (a + b)`.
+   3. Add `paper` to `total`.
+3. Return `total`.
+
+### Block Diagram
+
+<Diagram caption="Part 1: Streaming map-reduce pipeline over box lines using a sorted 3-tuple.">
+  <svg viewBox="0 0 700 165" width="700" height="165" role="img" aria-label="Part 1 flowchart: Set total to 0, read next line, parse and sort into a <= b <= c, add 3*a*b + 2*c*(a+b) to total, repeat until EOF, then return total">
+    <defs>
+      <marker id="d2p1-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" class="diag-arrow-head" />
+      </marker>
+      <marker id="d2p1-arrow-accent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" class="diag-arrow-head-accent" />
+      </marker>
+    </defs>
+
+    <rect x="12" y="34" width="104" height="54" rx="8" class="diag-box" />
+    <text x="64" y="57" text-anchor="middle" class="diag-text">Initialize</text>
+    <text x="64" y="75" text-anchor="middle" class="diag-subtext">total = 0</text>
+
+    <line x1="116" y1="61" x2="148" y2="61" class="diag-arrow" marker-end="url(#d2p1-arrow)" />
+
+    <rect x="154" y="34" width="152" height="54" rx="8" class="diag-box" />
+    <text x="230" y="57" text-anchor="middle" class="diag-text">Parse &amp; Sort</text>
+    <text x="230" y="75" text-anchor="middle" class="diag-subtext">(a &le; b &le; c)</text>
+
+    <line x1="306" y1="61" x2="338" y2="61" class="diag-arrow" marker-end="url(#d2p1-arrow)" />
+
+    <rect x="344" y="34" width="196" height="54" rx="8" class="diag-box-accent" />
+    <text x="442" y="57" text-anchor="middle" class="diag-text">Add Paper Area</text>
+    <text x="442" y="75" text-anchor="middle" class="diag-subtext">total += 3ab + 2c(a+b)</text>
+
+    <path d="M 442 88 L 442 132 L 230 132 L 230 94" class="diag-arrow" marker-end="url(#d2p1-arrow)" />
+    <text x="336" y="149" text-anchor="middle" class="diag-subtext">more lines</text>
+
+    <line x1="540" y1="61" x2="578" y2="61" class="diag-arrow-accent" marker-end="url(#d2p1-arrow-accent)" />
+    <text x="559" y="49" text-anchor="middle" class="diag-subtext">EOF</text>
+
+    <rect x="584" y="34" width="104" height="54" rx="8" class="diag-box-gold" />
+    <text x="636" y="57" text-anchor="middle" class="diag-text">Return</text>
+    <text x="636" y="75" text-anchor="middle" class="diag-subtext">total</text>
+  </svg>
+</Diagram>
+
+### Implementation
+
+<SolutionTabs title="Show Part 1 Implementation">
+  <Fragment slot="c">
+```c
+#include <stdio.h>
+
+typedef struct {
+    int a, b, c;
+} Box;
+
+static void sort3(int *a, int *b, int *c) {
+    int t;
+    if (*a > *b) { t = *a; *a = *b; *b = t; }
+    if (*b > *c) { t = *b; *b = *c; *c = t; }
+    if (*a > *b) { t = *a; *a = *b; *b = t; }
+}
+
+static int parse_box(const char *line, Box *out) {
+    if (sscanf(line, "%dx%dx%d", &out->a, &out->b, &out->c) != 3) {
+        return 0;
+    }
+    sort3(&out->a, &out->b, &out->c);
+    return 1;
+}
+
+long long part1(const char *const *lines, size_t count) {
+    long long total = 0;
+    for (size_t i = 0; i < count; i++) {
+        Box box;
+        if (parse_box(lines[i], &box)) {
+            total += 3LL * box.a * box.b + 2LL * box.c * (box.a + box.b);
+        }
+    }
+    return total;
+}
+```
+  </Fragment>
+
+  <Fragment slot="clojure">
+```clojure
+(require '[clojure.string :as str])
+
+(defn parse-box [line]
+  (->> (str/split (str/trim line) #"x")
+       (map parse-long)
+       (sort)))
+
+(defn part1 [input]
+  (->> (str/split-lines input)
+       (remove str/blank?)
+       (map parse-box)
+       (reduce (fn [total [a b c]]
+                 (+ total (* 3 a b) (* 2 c (+ a b))))
+               0)))
+```
+  </Fragment>
+
+  <Fragment slot="go">
+```go
+package day02
+
+import (
+	"sort"
+	"strconv"
+	"strings"
+)
+
+func parseBox(line string) (int, int, int, bool) {
+	parts := strings.Split(strings.TrimSpace(line), "x")
+	if len(parts) != 3 {
+		return 0, 0, 0, false
+	}
+	dims := make([]int, 3)
+	for i, p := range parts {
+		v, err := strconv.Atoi(p)
+		if err != nil {
+			return 0, 0, 0, false
+		}
+		dims[i] = v
+	}
+	sort.Ints(dims)
+	return dims[0], dims[1], dims[2], true
+}
+
+func Part1(input string) int {
+	total := 0
+	for _, line := range strings.Split(input, "\n") {
+		if a, b, c, ok := parseBox(line); ok {
+			total += 3*a*b + 2*c*(a+b)
+		}
+	}
+	return total
+}
+```
+  </Fragment>
+
+  <Fragment slot="haskell">
+```haskell
+module Day02 (parseBox, part1) where
+
+import Data.List (sort)
+
+parseBox :: String -> (Int, Int, Int)
+parseBox s =
+  let [a, b, c] = sort . map read . words $ map (\ch -> if ch == 'x' then ' ' else ch) s
+   in (a, b, c)
+
+part1 :: String -> Int
+part1 = sum . map (paper . parseBox) . filter (not . null) . lines
+  where
+    paper (a, b, c) = 3 * a * b + 2 * c * (a + b)
+```
+  </Fragment>
+
+  <Fragment slot="java">
+```java
+import java.util.Arrays;
+
+public class Day02Part1 {
+    static int[] parseBox(String line) {
+        String[] parts = line.trim().split("x");
+        int[] dims = {
+            Integer.parseInt(parts[0]),
+            Integer.parseInt(parts[1]),
+            Integer.parseInt(parts[2])
+        };
+        Arrays.sort(dims);
+        return dims;
+    }
+
+    public static long part1(String input) {
+        long total = 0;
+        for (String line : input.split("\n")) {
+            if (line.isBlank()) continue;
+            int[] d = parseBox(line);
+            total += 3L * d[0] * d[1] + 2L * d[2] * (d[0] + d[1]);
+        }
+        return total;
+    }
+}
+```
+  </Fragment>
+
+  <Fragment slot="js">
+```js
+function parseBox(line) {
+  return line
+    .trim()
+    .split('x')
+    .map(Number)
+    .sort((x, y) => x - y);
+}
+
+export function part1(input) {
+  let total = 0;
+  for (const line of input.split('\n')) {
+    if (!line.trim()) continue;
+    const [a, b, c] = parseBox(line);
+    total += 3 * a * b + 2 * c * (a + b);
+  }
+  return total;
+}
+```
+  </Fragment>
+
+  <Fragment slot="lua">
+```lua
+local function parse_box(line)
+  local a, b, c = line:match("(%d+)x(%d+)x(%d+)")
+  if not a then return nil end
+  local dims = { tonumber(a), tonumber(b), tonumber(c) }
+  table.sort(dims)
+  return dims[1], dims[2], dims[3]
+end
+
+local function part1(input)
+  local total = 0
+  for line in input:gmatch("[^\r\n]+") do
+    local a, b, c = parse_box(line)
+    if a then
+      total = total + 3 * a * b + 2 * c * (a + b)
+    end
+  end
+  return total
+end
+
+return { parse_box = parse_box, part1 = part1 }
+```
+  </Fragment>
+
+  <Fragment slot="python">
+```python
+def parse_box(line: str) -> tuple[int, int, int]:
+    a, b, c = sorted(int(x) for x in line.strip().split("x"))
+    return a, b, c
+
+
+def part1(data: str) -> int:
+    total = 0
+    for line in data.splitlines():
+        if not line.strip():
+            continue
+        a, b, c = parse_box(line)
+        total += 3 * a * b + 2 * c * (a + b)
+    return total
+```
+  </Fragment>
+
+  <Fragment slot="ruby">
+```ruby
+def parse_box(line)
+  line.strip.split("x").map(&:to_i).sort
+end
+
+def part1(input)
+  input.each_line.sum do |line|
+    next 0 if line.strip.empty?
+
+    a, b, c = parse_box(line)
+    3 * a * b + 2 * c * (a + b)
+  end
+end
+```
+  </Fragment>
+
+  <Fragment slot="rust">
+```rust
+fn parse_box(line: &str) -> Option<(u64, u64, u64)> {
+    let mut parts = line.trim().split('x');
+    let mut dims = [
+        parts.next()?.parse::<u64>().ok()?,
+        parts.next()?.parse::<u64>().ok()?,
+        parts.next()?.parse::<u64>().ok()?,
+    ];
+    dims.sort_unstable();
+    Some((dims[0], dims[1], dims[2]))
+}
+
+pub fn part1(input: &str) -> u64 {
+    input
+        .lines()
+        .filter_map(parse_box)
+        .map(|(a, b, c)| 3 * a * b + 2 * c * (a + b))
+        .sum()
+}
+```
+  </Fragment>
+</SolutionTabs>
+
+---
+
+## Part 2: Ribbon
+
+> The elves are also running low on ribbon. [...] The ribbon required to wrap a present is the shortest distance around its sides, or the smallest perimeter of any one face. Each present also requires a bow made out of ribbon as well; the feet of ribbon required for the perfect bow is equal to the cubic feet of volume of the present
+>
+> — *Advent of Code 2015, Day 2*
+
+### Theoretical Explanation
+
+Part 2 replaces surface area with two different geometric measures: the **minimum face perimeter** and the **cuboid volume**. Yet the exact same sorted representation $a \le b \le c$ unlocks Part 2 immediately.
+
+#### Smallest Perimeter & Volume
+
+Because $a \le b \le c$, the three face perimeters satisfy $2(a + b) \le 2(a + c) \le 2(b + c)$. Both the smallest face area ($ab$) in Part 1 and the smallest face perimeter ($2a + 2b$) in Part 2 depend on the exact same two order statistics, $a$ and $b$, because both multiplication and addition are monotonically increasing on positive numbers.
+
+Adding the ribbon for the bow—the cuboid volume $abc$—yields:
+
+$$
+\text{Ribbon}(a, b, c) = 2(a + b) + abc
+$$
+
+#### Max-Exclusion Alternative
+
+If you ever need Part 2 in isolation without sorting all three values, notice that the sum of the two smallest dimensions is simply the total minus the largest:
+
+$$
+a + b = (l + w + h) - \max(l, w, h)
+$$
+
+That computes $2(a + b) + lwh$ using only **2 comparisons** (finding the maximum of 3 numbers) instead of 3. Since our shared `parseBox` helper already sorts the 3-tuple in constant time, reusing $(a, b, c)$ keeps both parts uniform and crystal clear.
+
+<SideNote title="In Plain English — Why Sorting Pays Off Twice">
+  Wrapping a ribbon tightly around a box means looping around its two shortest sides twice: <code>2 &times; (a + b)</code>. The bow adds the box's volume: <code>a &times; b &times; c</code>. For <code>2x3x4</code>, that is <code>2(2 + 3) + (2 &times; 3 &times; 4) = 10 + 24 = 34</code> feet. Choosing the sorted 3-tuple <code>(a, b, c)</code> up front makes both parts one-line formulas.
+</SideNote>
+
+### Complexity Analysis
+
+| Metric | Bound | Notes |
+| --- | --- | --- |
+| Time | $O(N)$ | $O(1)$ work per line across $N$ presents. |
+| Space | $O(1)$ | Stores one sorted 3-tuple and one integer total. |
+
+### Program Steps
+
+1. Set `total` to `0`.
+2. For each non-empty `line` in `input`:
+   1. Parse and sort the three dimensions into `a <= b <= c` with `parseBox(line)`.
+   2. Calculate `ribbon = 2 * (a + b) + a * b * c`.
+   3. Add `ribbon` to `total`.
+3. Return `total`.
+
+### Block Diagram
+
+<Diagram caption="Part 2: Reusing the sorted 3-tuple to accumulate smallest perimeter plus bow volume.">
+  <svg viewBox="0 0 700 165" width="700" height="165" role="img" aria-label="Part 2 flowchart: Set total to 0, read next line, parse and sort into a <= b <= c, add 2*(a+b) + a*b*c to total, repeat until EOF, then return total">
+    <defs>
+      <marker id="d2p2-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" class="diag-arrow-head" />
+      </marker>
+      <marker id="d2p2-arrow-accent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" class="diag-arrow-head-accent" />
+      </marker>
+    </defs>
+
+    <rect x="12" y="34" width="104" height="54" rx="8" class="diag-box" />
+    <text x="64" y="57" text-anchor="middle" class="diag-text">Initialize</text>
+    <text x="64" y="75" text-anchor="middle" class="diag-subtext">total = 0</text>
+
+    <line x1="116" y1="61" x2="148" y2="61" class="diag-arrow" marker-end="url(#d2p2-arrow)" />
+
+    <rect x="154" y="34" width="152" height="54" rx="8" class="diag-box" />
+    <text x="230" y="57" text-anchor="middle" class="diag-text">Parse &amp; Sort</text>
+    <text x="230" y="75" text-anchor="middle" class="diag-subtext">(a &le; b &le; c)</text>
+
+    <line x1="306" y1="61" x2="338" y2="61" class="diag-arrow" marker-end="url(#d2p2-arrow)" />
+
+    <rect x="344" y="34" width="196" height="54" rx="8" class="diag-box-accent" />
+    <text x="442" y="57" text-anchor="middle" class="diag-text">Add Ribbon Length</text>
+    <text x="442" y="75" text-anchor="middle" class="diag-subtext">total += 2(a+b) + abc</text>
+
+    <path d="M 442 88 L 442 132 L 230 132 L 230 94" class="diag-arrow" marker-end="url(#d2p2-arrow)" />
+    <text x="336" y="149" text-anchor="middle" class="diag-subtext">more lines</text>
+
+    <line x1="540" y1="61" x2="578" y2="61" class="diag-arrow-accent" marker-end="url(#d2p2-arrow-accent)" />
+    <text x="559" y="49" text-anchor="middle" class="diag-subtext">EOF</text>
+
+    <rect x="584" y="34" width="104" height="54" rx="8" class="diag-box-gold" />
+    <text x="636" y="57" text-anchor="middle" class="diag-text">Return</text>
+    <text x="636" y="75" text-anchor="middle" class="diag-subtext">total</text>
+  </svg>
+</Diagram>
+
+### Implementation
+
+<SolutionTabs title="Show Part 2 Implementation">
+  <Fragment slot="c">
+```c
+#include <stdio.h>
+
+typedef struct {
+    int a, b, c;
+} Box;
+
+static void sort3(int *a, int *b, int *c) {
+    int t;
+    if (*a > *b) { t = *a; *a = *b; *b = t; }
+    if (*b > *c) { t = *b; *b = *c; *c = t; }
+    if (*a > *b) { t = *a; *a = *b; *b = t; }
+}
+
+static int parse_box(const char *line, Box *out) {
+    if (sscanf(line, "%dx%dx%d", &out->a, &out->b, &out->c) != 3) {
+        return 0;
+    }
+    sort3(&out->a, &out->b, &out->c);
+    return 1;
+}
+
+long long part2(const char *const *lines, size_t count) {
+    long long total = 0;
+    for (size_t i = 0; i < count; i++) {
+        Box box;
+        if (parse_box(lines[i], &box)) {
+            total += 2LL * (box.a + box.b) + 1LL * box.a * box.b * box.c;
+        }
+    }
+    return total;
+}
+```
+  </Fragment>
+
+  <Fragment slot="clojure">
+```clojure
+(require '[clojure.string :as str])
+
+(defn parse-box [line]
+  (->> (str/split (str/trim line) #"x")
+       (map parse-long)
+       (sort)))
+
+(defn part2 [input]
+  (->> (str/split-lines input)
+       (remove str/blank?)
+       (map parse-box)
+       (reduce (fn [total [a b c]]
+                 (+ total (* 2 (+ a b)) (* a b c)))
+               0)))
+```
+  </Fragment>
+
+  <Fragment slot="go">
+```go
+package day02
+
+import (
+	"sort"
+	"strconv"
+	"strings"
+)
+
+func parseBox(line string) (int, int, int, bool) {
+	parts := strings.Split(strings.TrimSpace(line), "x")
+	if len(parts) != 3 {
+		return 0, 0, 0, false
+	}
+	dims := make([]int, 3)
+	for i, p := range parts {
+		v, err := strconv.Atoi(p)
+		if err != nil {
+			return 0, 0, 0, false
+		}
+		dims[i] = v
+	}
+	sort.Ints(dims)
+	return dims[0], dims[1], dims[2], true
+}
+
+func Part2(input string) int {
+	total := 0
+	for _, line := range strings.Split(input, "\n") {
+		if a, b, c, ok := parseBox(line); ok {
+			total += 2*(a+b) + a*b*c
+		}
+	}
+	return total
+}
+```
+  </Fragment>
+
+  <Fragment slot="haskell">
+```haskell
+module Day02 (parseBox, part2) where
+
+import Data.List (sort)
+
+parseBox :: String -> (Int, Int, Int)
+parseBox s =
+  let [a, b, c] = sort . map read . words $ map (\ch -> if ch == 'x' then ' ' else ch) s
+   in (a, b, c)
+
+part2 :: String -> Int
+part2 = sum . map (ribbon . parseBox) . filter (not . null) . lines
+  where
+    ribbon (a, b, c) = 2 * (a + b) + a * b * c
+```
+  </Fragment>
+
+  <Fragment slot="java">
+```java
+import java.util.Arrays;
+
+public class Day02Part2 {
+    static int[] parseBox(String line) {
+        String[] parts = line.trim().split("x");
+        int[] dims = {
+            Integer.parseInt(parts[0]),
+            Integer.parseInt(parts[1]),
+            Integer.parseInt(parts[2])
+        };
+        Arrays.sort(dims);
+        return dims;
+    }
+
+    public static long part2(String input) {
+        long total = 0;
+        for (String line : input.split("\n")) {
+            if (line.isBlank()) continue;
+            int[] d = parseBox(line);
+            total += 2L * (d[0] + d[1]) + (long) d[0] * d[1] * d[2];
+        }
+        return total;
+    }
+}
+```
+  </Fragment>
+
+  <Fragment slot="js">
+```js
+function parseBox(line) {
+  return line
+    .trim()
+    .split('x')
+    .map(Number)
+    .sort((x, y) => x - y);
+}
+
+export function part2(input) {
+  let total = 0;
+  for (const line of input.split('\n')) {
+    if (!line.trim()) continue;
+    const [a, b, c] = parseBox(line);
+    total += 2 * (a + b) + a * b * c;
+  }
+  return total;
+}
+```
+  </Fragment>
+
+  <Fragment slot="lua">
+```lua
+local function parse_box(line)
+  local a, b, c = line:match("(%d+)x(%d+)x(%d+)")
+  if not a then return nil end
+  local dims = { tonumber(a), tonumber(b), tonumber(c) }
+  table.sort(dims)
+  return dims[1], dims[2], dims[3]
+end
+
+local function part2(input)
+  local total = 0
+  for line in input:gmatch("[^\r\n]+") do
+    local a, b, c = parse_box(line)
+    if a then
+      total = total + 2 * (a + b) + a * b * c
+    end
+  end
+  return total
+end
+
+return { parse_box = parse_box, part2 = part2 }
+```
+  </Fragment>
+
+  <Fragment slot="python">
+```python
+def parse_box(line: str) -> tuple[int, int, int]:
+    a, b, c = sorted(int(x) for x in line.strip().split("x"))
+    return a, b, c
+
+
+def part2(data: str) -> int:
+    total = 0
+    for line in data.splitlines():
+        if not line.strip():
+            continue
+        a, b, c = parse_box(line)
+        total += 2 * (a + b) + a * b * c
+    return total
+```
+  </Fragment>
+
+  <Fragment slot="ruby">
+```ruby
+def parse_box(line)
+  line.strip.split("x").map(&:to_i).sort
+end
+
+def part2(input)
+  input.each_line.sum do |line|
+    next 0 if line.strip.empty?
+
+    a, b, c = parse_box(line)
+    2 * (a + b) + a * b * c
+  end
+end
+```
+  </Fragment>
+
+  <Fragment slot="rust">
+```rust
+fn parse_box(line: &str) -> Option<(u64, u64, u64)> {
+    let mut parts = line.trim().split('x');
+    let mut dims = [
+        parts.next()?.parse::<u64>().ok()?,
+        parts.next()?.parse::<u64>().ok()?,
+        parts.next()?.parse::<u64>().ok()?,
+    ];
+    dims.sort_unstable();
+    Some((dims[0], dims[1], dims[2]))
+}
+
+pub fn part2(input: &str) -> u64 {
+    input
+        .lines()
+        .filter_map(parse_box)
+        .map(|(a, b, c)| 2 * (a + b) + a * b * c)
+        .sum()
+}
+```
+  </Fragment>
+</SolutionTabs>
