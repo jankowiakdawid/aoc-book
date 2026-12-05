@@ -66,6 +66,18 @@ const { prev, next } = await getPuzzleNeighbors(year, day);
     </h1>
     {subtitle && <p class="puzzle-subtitle">{subtitle}</p>}
 
+    <div class="puzzle-source-row">
+      <a
+        class="puzzle-source-link"
+        href={getAocPuzzleUrl(year, day)}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        <span>Read Original Puzzle on Advent of Code</span>
+        <span aria-hidden="true">&#8599;</span>
+      </a>
+    </div>
+
     <div class="meta-row">
       {
         complexity && (
@@ -80,14 +92,6 @@ const { prev, next } = await getPuzzleNeighbors(year, day);
       {difficulty && <span class="badge badge-gold">{difficulty}</span>}
       {algorithms.map((alg) => <span class="badge">{alg}</span>)}
       {dataStructures.map((ds) => <span class="badge">{ds}</span>)}
-      <a
-        class="badge"
-        href={getAocPuzzleUrl(year, day)}
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        Puzzle Prompt &#8599;
-      </a>
     </div>
 
     <Content />

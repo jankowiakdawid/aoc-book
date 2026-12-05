@@ -512,6 +512,32 @@ a:hover {
   color: var(--accent);
 }
 
+.puzzle-source-row {
+  margin: 0.9rem 0 0.85rem;
+}
+
+.puzzle-source-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.42rem 0.85rem;
+  border-radius: 0.45rem;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.86rem;
+  font-weight: 600;
+  transition: background-color 0.15s, border-color 0.15s, transform 0.15s;
+}
+
+.puzzle-source-link:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--bg);
+  text-decoration: none;
+  transform: translateY(-1px);
+}
+
 .meta-row {
   display: flex;
   flex-wrap: wrap;
