@@ -43,7 +43,7 @@ Follow **ASD-STE100 Simplified Technical English (STE)**:
 Use `src/content/puzzles/2015/day-01.mdx` as the reference template for every puzzle chapter:
 
 1. **Frontmatter:**
-   - `year`, `day`, `title`, `subtitle`, `algorithms` (string array), `complexity: { time, space }`, `difficulty` (`Easy` | `Medium` | `Hard`), and optional `draft`.
+   - `year`, `day`, `title`, `subtitle`, `algorithms` (string array), `complexity: { time, space }`, `difficulty` (`Easy` | `Medium` | `Hard`), `publishedAt` (`YYYY-MM-DD`, used by RSS/Atom feeds), and optional `draft`.
 2. **Puzzle Quotes (Exact Verbatim Excerpts):**
    - Start the chapter with an exact word-for-word blockquote excerpt from the official Advent of Code puzzle describing the core rules.
    - Start both `## Part 1` and `## Part 2` with a short, exact word-for-word blockquote excerpt stating that part's goal.

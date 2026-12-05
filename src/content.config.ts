@@ -28,6 +28,7 @@ const puzzles = defineCollection({
       })
       .optional(),
     difficulty: z.enum(['Easy', 'Medium', 'Hard']).optional(),
+    publishedAt: z.coerce.date().optional(),
     draft: z.boolean().default(false),
   }),
 });

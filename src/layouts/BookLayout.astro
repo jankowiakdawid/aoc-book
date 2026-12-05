@@ -42,6 +42,18 @@ const pageTitle =
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link
+      rel="alternate"
+      type="application/rss+xml"
+      title="Advent of Code Book (RSS)"
+      href="/rss.xml"
+    />
+    <link
+      rel="alternate"
+      type="application/atom+xml"
+      title="Advent of Code Book (Atom)"
+      href="/atom.xml"
+    />
     <title>{pageTitle}</title>
     <script is:inline>
       (() => {
@@ -93,6 +105,28 @@ const pageTitle =
       </div>
       <div class="header-actions">
         <a
+          href="/rss.xml"
+          class="icon-btn"
+          aria-label="RSS feed"
+          title="Subscribe via RSS"
+        >
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.1"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M4 11a9 9 0 0 1 9 9"></path>
+            <path d="M4 4a16 16 0 0 1 16 16"></path>
+            <circle cx="5" cy="19" r="1.2" fill="currentColor"></circle>
+          </svg>
+        </a>
+        <a
           href={REPO_URL}
           class="icon-btn"
           target="_blank"
@@ -135,6 +169,10 @@ const pageTitle =
               <a href={REPO_URL} target="_blank" rel="noopener noreferrer">
                 GitHub
               </a>
+              <span aria-hidden="true">&middot;</span>
+              <a href="/rss.xml">RSS</a>
+              <span aria-hidden="true">&middot;</span>
+              <a href="/atom.xml">Atom</a>
             </p>
             <p class="footer-disclaimer">
               Puzzle excerpts belong to{' '}
